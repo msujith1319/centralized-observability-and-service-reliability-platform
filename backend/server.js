@@ -1,0 +1,11 @@
+import express from 'express';
+import pg from 'pg';
+const app=express();
+const pool=new pg.Pool({host:process.env.DB_HOST||'localhost',port:Number(process.env.DB_PORT||5432),database:process.env.DB_NAME||'taskdb',user:process.env.DB_USER||'taskuser',password:process.env.DB_PASSWORD,connectionTimeoutMillis:3000});
+app.use(express.json({limit:'16kb'}));
+app.get('/api/tasks',async(req,res)=>{const {rows}=await pool.query('SELECT * FROM tasks ORDER BY id DESC');res.json(rows);});
+app.post('/api/tasks',async(req,res)=>{const title=req.body?.title;if(typeof title!=='string'||!title.trim()||title.length>200)return res.status(400).json({error:'Invalid title'});const {rows}=await pool.query('INSERT INTO tasks(title) VALUES($1) RETURNING *',[title.trim()]);res.status(201).json(rows[0]);});
+app.patch('/api/tasks/:id',async(req,res)=>{if(!/^\d+$/.test(req.params.id)||typeof req.body?.completed!=='boolean')return res.sendStatus(400);const {rows}=await pool.query('UPDATE tasks SET completed=$1 WHERE id=$2 RETURNING *',[req.body.completed,req.params.id]);if(!rows.length)return res.sendStatus(404);res.json(rows[0]);});
+app.delete('/api/tasks/:id',async(req,res)=>{if(!/^\d+$/.test(req.params.id))return res.sendStatus(400);const result=await pool.query('DELETE FROM tasks WHERE id=$1',[req.params.id]);res.sendStatus(result.rowCount?204:404);});
+app.use((err,req,res,next)=>{console.error(err.message);res.status(500).json({error:'Server error'});});
+app.listen(Number(process.env.PORT||5000),'0.0.0.0',()=>console.log('Task API listening'));
