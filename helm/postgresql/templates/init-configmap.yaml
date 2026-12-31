@@ -1,0 +1,11 @@
+# This configMap file is for the SQL file
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "postgresql.fullname" . }}-init
+  labels:
+    {{- include "postgresql.labels" . | nindent 4 }}
+data:
+  init.sql: |
+    {{- required "files/init.sql is required" (.Files.Get "files/init.sql") | nindent 4 }}
